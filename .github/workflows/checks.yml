@@ -17,4 +17,5 @@ jobs:
           node-version: "22"
       - run: python -m py_compile main.py mailer.py
       - run: node --check docs/radar.js
-      - run: node --test tests/queries.test.mjs
+      - run: node --check docs/desk.js
+      - run: node --test tests/*.test.mjs
