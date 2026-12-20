@@ -34,7 +34,7 @@ jobs:
           git config user.name "open-threat-radar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add docs/index.html docs/data.json
+          git add docs/data.json
 
           if git diff --cached --quiet; then
             echo "No dashboard changes found."
