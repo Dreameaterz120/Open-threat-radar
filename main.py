@@ -3,17 +3,19 @@ import csv
 import html
 import io
 import json
+import os
 import re
 import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.error import HTTPError
+from urllib.parse import quote, urlparse
 
 import feedparser
 
 
-THREATFOX_URL = "https://threatfox.abuse.ch/export/csv/recent/"
+THREATFOX_URL = "https://threatfox-api.abuse.ch/v2/files/exports/{key}/recent.csv"
 
 THREATFOX_COLUMNS = [
     "first_seen",
@@ -35,13 +37,22 @@ THREATFOX_COLUMNS = [
 
 
 def fetch_threatfox():
-    request = urllib.request.Request(
-        THREATFOX_URL,
-        headers={"User-Agent": "OpenThreatRadar/0.2"},
-    )
+    key = os.environ.get("THREATFOX_AUTH_KEY", "").strip()
+    if not key:
+        raise RuntimeError("Missing THREATFOX_AUTH_KEY")
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        content = response.read().decode("utf-8", errors="replace")
+    # The export URL contains a secret. Never log the URL or raw exceptions.
+    try:
+        request = urllib.request.Request(
+            THREATFOX_URL.format(key=quote(key, safe="")),
+            headers={"User-Agent": "OpenThreatRadar/0.2"},
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            content = response.read().decode("utf-8-sig", errors="replace")
+    except HTTPError as exc:
+        raise RuntimeError(f"ThreatFox download failed (HTTP {exc.code})") from None
+    except Exception:
+        raise RuntimeError("ThreatFox download failed") from None
 
     data_lines = [
         line
@@ -68,6 +79,9 @@ def fetch_threatfox():
             record["confidence"] = 0
 
         records.append(record)
+
+    if not records:
+        raise RuntimeError("ThreatFox returned no usable CSV records")
 
     return records
 

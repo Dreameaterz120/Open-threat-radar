@@ -22,6 +22,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Refresh radar data
+        env:
+          THREATFOX_AUTH_KEY: ${{ secrets.THREATFOX_AUTH_KEY }}
         run: python main.py
 
       - name: Send daily email
