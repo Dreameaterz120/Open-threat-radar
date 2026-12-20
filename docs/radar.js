@@ -1,6 +1,6 @@
 import { build } from "./queries.js";
 import { hunts } from "./hunts.js";
-("use strict");
+import { setupDesk, loadFeed, attach, researchPin } from "./desk.js";
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("en-US");
 const hour = 3600000,
@@ -109,6 +109,7 @@ function init(data) {
     $("warning").textContent =
       "Incomplete research coverage · " + data.feed_errors.join(" · ");
   }
+  loadFeed(data, inspect);
   ageCheck();
   setInterval(ageCheck, 60000);
   filterRows();
@@ -259,9 +260,11 @@ function inspect(i) {
     link.rel = "noopener noreferrer";
     $("facts").append(link);
   }
+  $("attach").textContent = "Add indicator to case";
   $("pivot").textContent = "Filter by " + i.malware;
   query();
   $("detail").showModal();
+  $("detail").scrollTop = 0;
 }
 function query() {
   const spl = $("platform").selectedIndex === 1;
@@ -333,6 +336,7 @@ function reports() {
       ),
       title,
       el("p", a.summary),
+      researchPin(a),
     );
     $("articles").append(card);
   }
@@ -346,8 +350,19 @@ for (const play of hunts) {
     el("p", play.hypothesis),
     open,
   );
+  if (play.technique) {
+    const ref = el("a", "MITRE ATT&CK · " + play.technique, "technique");
+    ref.href =
+      "https://attack.mitre.org/techniques/" +
+      play.technique.replace(".", "/") +
+      "/";
+    ref.target = "_blank";
+    ref.rel = "noopener noreferrer";
+    box.insertBefore(ref, open);
+  }
   open.onclick = () => {
     selected = play;
+    $("attach").textContent = "Use hunt in case";
     $("selected").textContent = play.title;
     $("detailLabel").textContent = "BEHAVIORAL HUNT";
     $("facts").replaceChildren(
@@ -358,11 +373,15 @@ for (const play of hunts) {
     $("pivot").hidden = true;
     query();
     $("detail").showModal();
+    $("detail").scrollTop = 0;
   };
   $("playbooks").append(box);
 }
-function switchTab(research, library = false) {
-  $("hunt").setAttribute("aria-pressed", !research && !library);
+function switchTab(research, library = false, desk = false) {
+  $("desk").hidden = !desk;
+  $("caseTab").setAttribute("aria-pressed", desk);
+
+  $("hunt").setAttribute("aria-pressed", !research && !library && !desk);
   $("research").setAttribute("aria-pressed", research);
   $("title").textContent = research ? "Research library" : "Hunting workspace";
   $("label").textContent = research
@@ -374,10 +393,27 @@ function switchTab(research, library = false) {
     $("title").textContent = "Behavioral hunts";
     $("label").textContent = "HYPOTHESES / QUERY LIBRARY";
   }
-  $("workspace").hidden = research || library || !rows;
+  $("workspace").hidden = research || library || desk || !rows;
+  if (desk) {
+    $("title").textContent = "Investigation desk";
+    $("label").textContent = "ANALYSIS / CASE NOTES";
+  }
   $("reports").hidden = !research;
   if (research && snapshot) reports();
 }
+const setMode = setupDesk(openDesk);
+function openDesk(example) {
+  switchTab(false, false, true);
+  setMode(example);
+  window.scrollTo(0, 0);
+}
+$("caseTab").onclick = () => switchTab(false, false, true);
+$("demo").onclick = () => openDesk(true);
+$("lookup").onclick = () => {
+  openDesk(false);
+  $("observables").focus();
+};
+$("attach").onclick = () => attach(selected);
 $("library").onclick = () => switchTab(false, true);
 $("hunt").onclick = () => switchTab(false);
 $("research").onclick = () => switchTab(true);
@@ -392,6 +428,7 @@ $("reset").onclick = () => {
 $("pivot").onclick = () => {
   $("detail").close();
   $("reset").click();
+  switchTab(false);
   $("family").value = selected.malware;
   filterRows();
 };
