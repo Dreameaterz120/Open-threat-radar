@@ -25,6 +25,8 @@ jobs:
         run: pip install -r requirements.txt
         
       - name: Generate threat radar
+        env:
+          THREATFOX_AUTH_KEY: ${{ secrets.THREATFOX_AUTH_KEY }}
         run: python main.py
 
       - name: Save updated dashboard
